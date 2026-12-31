@@ -15,14 +15,17 @@ jobs:
       - run: make test
   windows:
     runs-on: windows-latest
-    strategy:
-      matrix:
-        shell: [powershell, pwsh]
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - shell: ${{ matrix.shell }}
+      - name: Test with powershell
+        shell: powershell
+        run: |
+          .\block-claude.ps1 help
+          .\tests\test.ps1
+      - name: Test with pwsh
+        shell: pwsh
         run: |
           .\block-claude.ps1 help
           .\tests\test.ps1
