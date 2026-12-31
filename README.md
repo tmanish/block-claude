@@ -1,36 +1,39 @@
 # block-claude
 
-Redirect **`s-cdn.anthropic.com`** to your own Mac using `/etc/hosts`. This is the hostname used to load Sift's device-fingerprinting script and send reports in the Claude sessions examined below. Claude's website and API keep their normal addresses.
+Redirect **`s-cdn.anthropic.com`** to your own computer on **macOS, Windows, or Linux** using the system hosts file. This is the hostname used to load Sift's device-fingerprinting script and send reports in the Claude sessions examined below. Claude's website and API keep their normal addresses.
 
-One shell script, no subscription or background service. The change applies to all users of the Mac and survives restarts.
+The override applies to every user on the computer and survives restarts. No subscription, browser extension, or background service is required.
 
 ## Quick start
 
-Use Terminal on macOS. Review the [script](block-claude) before granting administrator access.
+[Download and extract the ZIP](https://github.com/tmanish/block-claude/archive/refs/heads/main.zip) or clone the repository. Run the commands from the extracted folder or checkout.
 
 ```sh
 git clone https://github.com/tmanish/block-claude.git
 cd block-claude
-less block-claude
 ```
 
-Press `q` to exit the viewer, then run the following command.
+Review the [shell script](block-claude) or [PowerShell script](block-claude.ps1) before granting administrator access. Choose the command for the action you want.
 
-```sh
-./block-claude block
-```
+| Action | macOS and GNU/Linux | Windows PowerShell |
+| --- | --- | --- |
+| Install or repair | `./block-claude block` | `.\block-claude.ps1 block` |
+| Verify without changing anything | `./block-claude check` | `.\block-claude.ps1 check` |
+| Remove the managed entries | `./block-claude undo` | `.\block-claude.ps1 undo` |
 
-Quit your browser and Claude Desktop completely with **⌘Q**, then reopen them to drop cached connections. Run `./block-claude check` to verify the local override.
+After installing or undoing, fully quit and reopen affected apps to drop cached connections. Repeating `block` leaves a complete override unchanged. To remove it, run `undo` before deleting the folder. Deleting the scripts alone leaves the block in place.
 
-| Command | Effect |
-| --- | --- |
-| `./block-claude block` | Install both mappings or repair a missing one. Repeating it leaves a complete block unchanged. |
-| `./block-claude check` | Read both entries and check the macOS resolver. Returns zero only when both loopback addresses are present and no other address appears. |
-| `./block-claude undo` | Remove only the exact lines added by this tool. Quit and reopen affected apps again. |
+### macOS
 
-Prefer Finder? Download the [ZIP](https://github.com/tmanish/block-claude/archive/refs/heads/main.zip), extract it, and open **Claude-CDN.command**. Keep it next to **block-claude**. The menu offers the same three actions. If the launcher lacks execute permission, review the files and run `sh ./block-claude block` in the extracted folder.
+Use Terminal or double-click **Claude-CDN.command** in Finder for an interactive menu. Keep the launcher next to **block-claude**. The script uses built-in tools and requests `sudo` only for changes. If the ZIP lost execute permissions, run `sh ./block-claude block`.
 
-Only changes require `sudo`. Run the script as your usual user. It asks for your Mac administrator password when needed. **Run `undo` before deleting the folder** if you want to remove the override.
+### Windows
+
+Use native Windows PowerShell 5.1 or PowerShell 7 on Windows. Open PowerShell **as Administrator** for changes, then navigate to the project folder. A normal session can run `check`. If your execution policy prevents running scripts, follow your organization's policy. Running the Linux script inside WSL affects the Linux environment only.
+
+### Linux
+
+Use a GNU/Linux host with standard GNU tools, Python 3 for the resolver check, and `sudo` for changes as a regular user. The script also works as root. Use `sh ./block-claude block` if needed. Containers and systems with a bind-mounted or automatically generated `/etc/hosts` may reject or overwrite changes.
 
 ## What we observed
 
@@ -49,14 +52,18 @@ The browser can reach this endpoint independently of Desktop. We found no eviden
 
 ## How it works
 
-The script backs up `/etc/hosts` to `/etc/hosts.before-claude-cdn-XXXXXXXX` with a unique suffix and stages the change beside the original. It checks that the original still matches the backup before replacing it, then refreshes macOS name caches. Backups stay on the Mac. The script manages these two entries.
+The utility stages changes beside the system hosts file, checks for concurrent edits, and saves a local backup named `hosts.before-claude-cdn-*` on each change. It manages only these two lines in `/etc/hosts` on macOS and [Linux](https://www.man7.org/linux/man-pages/man5/hosts.5.html), or `%SystemRoot%\System32\drivers\etc\hosts` on Windows.
 
 ```text
 127.0.0.1 s-cdn.anthropic.com # local-claude-cdn-block
 ::1 s-cdn.anthropic.com # local-claude-cdn-block
 ```
 
-An existing, independently configured mapping stops installation. Review it before proceeding. To inspect what macOS returns yourself, run `dscacheutil -q host -a name s-cdn.anthropic.com`. If verification fails after a change, inspect the output and retry `check`. The file may already have changed, so `undo` remains available.
+If another entry already maps the hostname, installation stops. Review the conflict before proceeding. Undo preserves any untagged mappings.
+
+The utility flushes macOS caches, uses [`ipconfig /flushdns`](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ipconfig) on Windows, and requests a cache flush on Linux when it detects a supported systemd-resolved service.
+
+`check` requires both tagged entries and both loopback addresses from the system resolver, with no other addresses. It can report an unverified result on a system with IPv6 disabled or stale caches. The file may already have changed if verification fails. Retry `check` or run `undo` to revert.
 
 ## Limitations
 
@@ -67,9 +74,9 @@ An existing, independently configured mapping stops installation. Review it befo
 
 ## Development
 
-Run `make test` on macOS. The tests use disposable files and simulated resolver responses. They exercise install, repair, repeat runs, conflicting entries, failed replacement and undo without administrator access. GitHub Actions runs the same suite on macOS.
+Run `make test` on macOS or GNU/Linux and `.\tests\test.ps1` in PowerShell on Windows. [GitHub Actions](https://github.com/tmanish/block-claude/actions/workflows/test.yml) tests macOS, Ubuntu, Windows PowerShell 5.1, and PowerShell 7. Tests use disposable hosts files and simulated resolver responses without administrator access. They cover install, repair, repeat runs, conflicts, and undo. Live application traffic was examined only on macOS.
 
-When reporting an issue, include your macOS version and the command that failed. Redact account identifiers, request parameters and unrelated hosts entries.
+When reporting an issue, include your operating system and version and the command that failed. Redact account identifiers, request parameters and unrelated hosts entries.
 
 ## License
 
