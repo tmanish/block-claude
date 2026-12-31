@@ -1,0 +1,134 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+
+hosts=/etc/hosts
+target=s-cdn.anthropic.com
+v4="127.0.0.1 $target # local-claude-cdn-block"
+v6="::1 $target # local-claude-cdn-block"
+
+usage() {
+    cat <<'EOF'
+Usage: ./block-claude block | check | undo | --help
+
+  block   Redirect s-cdn.anthropic.com to this Mac for all users.
+  check   Verify both managed entries and the macOS resolver (read-only).
+  undo    Remove only the two exact entries managed by this tool.
+
+Block and undo request administrator privileges only when changes are needed.
+EOF
+}
+
+fail() {
+    echo "$*" >&2
+    exit 1
+}
+
+# Treat unmanaged aliases, including mixed-case and absolute names, as conflicts.
+inspect_hosts() {
+    state=$(awk -v a="$v4" -v b="$v6" -v name="$target" '
+        $0 == a { four = 1; next }
+        $0 == b { six = 1; next }
+        {
+            sub(/#.*/, "")
+            for (i = 2; i <= NF; i++) {
+                alias = tolower($i)
+                sub(/[.]$/, "", alias)
+                if (alias == name) conflict = 1
+            }
+        }
+        END { printf "%d%d%d", four, six, conflict }
+    ' "${1:-$hosts}") || fail "Could not read hosts file."
+}
+
+check_block() {
+    inspect_hosts
+    case "$state" in
+        ??1) fail "Another hosts entry also sets $target. Review $hosts." ;;
+        110) ;;
+        000) fail "No managed block installed." ;;
+        *) fail "Incomplete block. Run block to repair it." ;;
+    esac
+    result=$(dscacheutil -q host -a name "$target") ||
+        fail "Entries found, but macOS lookup failed."
+    if printf '%s\n' "$result" | awk '
+        $1 == "ip_address:" || $1 == "ipv6_address:" {
+            if ($2 == "127.0.0.1") four = 1
+            else if ($2 == "::1") six = 1
+            else other = 1
+        }
+        END { exit !(four && six && !other) }
+    '; then
+        echo "Verified: $target resolves only to 127.0.0.1 and ::1 on this Mac."
+    else
+        printf '%s\n' "$result" >&2
+        fail "Entries present, but both loopback addresses could not be verified. Retry check."
+    fi
+}
+
+update_hosts() {
+    action=$1
+    inspect_hosts
+    case "$action:$state" in
+        block:??1) fail "Existing mapping for $target. No changes made." ;;
+        block:110) check_block; return ;;
+        undo:00?) echo "No managed entries to remove."; return ;;
+    esac
+
+    # Stage a copy beside the original so the final rename stays on one volume.
+    echo "Updating $hosts for all users. Enter your Mac password if prompted."
+    backup=$(sudo /usr/bin/mktemp "$hosts.before-claude-cdn-XXXXXXXX")
+    sudo /bin/cp -p "$hosts" "$backup"
+    echo "Backup: $backup"
+    expected=$state
+    inspect_hosts "$backup"
+    [ "$expected" = "$state" ] || fail "$hosts changed before backup. Retry."
+    staged=$(sudo /usr/bin/mktemp "$hosts.claude-cdn-XXXXXXXX")
+    trap 'sudo /bin/rm -f "$staged"' EXIT
+    sudo /bin/cp -p "$backup" "$staged"
+
+    if [ "$action" = block ]; then
+        {
+            if [ -n "$(tail -c 1 "$backup")" ]; then printf '\n'; fi
+            case "$state" in 0??) printf '%s\n' "$v4" ;; esac
+            case "$state" in ?0?) printf '%s\n' "$v6" ;; esac
+        } | sudo /usr/bin/tee -a "$staged" >/dev/null
+    else
+        # Match complete, tagged lines only. Preserve any unrelated changes.
+        sudo /usr/bin/sed -i '' \
+            -e '/^127[.]0[.]0[.]1 s-cdn[.]anthropic[.]com # local-claude-cdn-block$/d' \
+            -e '/^::1 s-cdn[.]anthropic[.]com # local-claude-cdn-block$/d' "$staged"
+    fi
+    cmp -s "$backup" "$hosts" || fail "$hosts changed during the update. Retry."
+    sudo /bin/mv -f "$staged" "$hosts"
+    trap - EXIT
+
+    echo "Updated $hosts. Quit and reopen browsers and Claude Desktop."
+    sudo /usr/bin/dscacheutil -flushcache
+    sudo /usr/bin/killall -HUP mDNSResponder
+    if [ "$action" = block ]; then
+        sleep 1
+        check_block
+    else
+        echo "Removed the managed entries."
+    fi
+}
+
+main() {
+    if [ "$#" -ne 1 ]; then usage >&2; exit 2; fi
+    case "$1" in
+        -h|--help|help) usage; return ;;
+        block|undo|check) ;;
+        *) usage >&2; exit 2 ;;
+    esac
+    [ "$(uname -s)" = Darwin ] || fail "This utility supports macOS only."
+    [ -f "$hosts" ] && [ ! -L "$hosts" ] || fail "Expected a regular file at $hosts."
+    case "$1" in
+        check) check_block ;;
+        block|undo) update_hosts "$1" ;;
+    esac
+}
+
+main "$@"
