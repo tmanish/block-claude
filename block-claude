@@ -13,8 +13,8 @@ usage() {
     cat <<'EOF'
 Usage: ./block-claude block | check | undo | --help
 
-  block   Redirect s-cdn.anthropic.com to this Mac for all users.
-  check   Verify both managed entries and the macOS resolver (read-only).
+  block   Redirect s-cdn.anthropic.com to this computer for all users.
+  check   Verify both managed entries and the system resolver (read-only).
   undo    Remove only the two exact entries managed by this tool.
 
 Block and undo request administrator privileges only when changes are needed.
@@ -43,6 +43,32 @@ inspect_hosts() {
     ' "${1:-$hosts}") || fail "Could not read hosts file."
 }
 
+resolve_target() {
+    case "$platform" in
+        Darwin) dscacheutil -q host -a name "$target" ;;
+        Linux)
+            # getent ahosts can suppress ::1 on systems without an IPv6 interface.
+            python3 -I -c '
+import socket, sys
+for record in socket.getaddrinfo(sys.argv[1], None, type=socket.SOCK_STREAM):
+    print("ip_address:", record[4][0])
+' "$target" ;;
+    esac
+}
+
+as_root() {
+    if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi
+}
+
+flush_cache() {
+    if [ "$platform" = Darwin ]; then
+        as_root /usr/bin/dscacheutil -flushcache
+        as_root /usr/bin/killall -HUP mDNSResponder
+    elif [ -S /run/systemd/resolve/io.systemd.Resolve ] && [ -x /usr/bin/resolvectl ]; then
+        as_root /usr/bin/resolvectl flush-caches || echo "Could not flush systemd-resolved." >&2
+    fi
+}
+
 check_block() {
     inspect_hosts
     case "$state" in
@@ -51,8 +77,8 @@ check_block() {
         000) fail "No managed block installed." ;;
         *) fail "Incomplete block. Run block to repair it." ;;
     esac
-    result=$(dscacheutil -q host -a name "$target") ||
-        fail "Entries found, but macOS lookup failed."
+    result=$(resolve_target) ||
+        fail "Entries found, but system lookup failed."
     if printf '%s\n' "$result" | awk '
         $1 == "ip_address:" || $1 == "ipv6_address:" {
             if ($2 == "127.0.0.1") four = 1
@@ -61,7 +87,7 @@ check_block() {
         }
         END { exit !(four && six && !other) }
     '; then
-        echo "Verified: $target resolves only to 127.0.0.1 and ::1 on this Mac."
+        echo "Verified: $target resolves only to 127.0.0.1 and ::1 on this computer."
     else
         printf '%s\n' "$result" >&2
         fail "Entries present, but both loopback addresses could not be verified. Retry check."
@@ -78,36 +104,42 @@ update_hosts() {
     esac
 
     # Stage a copy beside the original so the final rename stays on one volume.
-    echo "Updating $hosts for all users. Enter your Mac password if prompted."
-    backup=$(sudo /usr/bin/mktemp "$hosts.before-claude-cdn-XXXXXXXX")
-    sudo /bin/cp -p "$hosts" "$backup"
+    echo "Updating $hosts for all users. Enter your password if prompted."
+    backup=$(as_root /usr/bin/mktemp "$hosts.before-claude-cdn-XXXXXXXX")
+    as_root /bin/cp -p "$hosts" "$backup"
     echo "Backup: $backup"
     expected=$state
     inspect_hosts "$backup"
     [ "$expected" = "$state" ] || fail "$hosts changed before backup. Retry."
-    staged=$(sudo /usr/bin/mktemp "$hosts.claude-cdn-XXXXXXXX")
-    trap 'sudo /bin/rm -f "$staged"' EXIT
-    sudo /bin/cp -p "$backup" "$staged"
+    staged=$(as_root /usr/bin/mktemp "$hosts.claude-cdn-XXXXXXXX")
+    trap 'as_root /bin/rm -f "$staged"' EXIT
+    if [ "$platform" = Linux ]; then
+        as_root /bin/cp --preserve=all "$hosts" "$staged"
+    else
+        as_root /bin/cp -p "$backup" "$staged"
+    fi
 
     if [ "$action" = block ]; then
         {
             if [ -n "$(tail -c 1 "$backup")" ]; then printf '\n'; fi
             case "$state" in 0??) printf '%s\n' "$v4" ;; esac
             case "$state" in ?0?) printf '%s\n' "$v6" ;; esac
-        } | sudo /usr/bin/tee -a "$staged" >/dev/null
+        } | as_root /usr/bin/tee -a "$staged" >/dev/null
     else
         # Match complete, tagged lines only. Preserve any unrelated changes.
-        sudo /usr/bin/sed -i '' \
+        # BSD sed requires an empty backup suffix. GNU sed takes -i alone.
+        set -- -i
+        if [ "$platform" = Darwin ]; then set -- -i ''; fi
+        as_root /usr/bin/sed "$@" \
             -e '/^127[.]0[.]0[.]1 s-cdn[.]anthropic[.]com # local-claude-cdn-block$/d' \
             -e '/^::1 s-cdn[.]anthropic[.]com # local-claude-cdn-block$/d' "$staged"
     fi
     cmp -s "$backup" "$hosts" || fail "$hosts changed during the update. Retry."
-    sudo /bin/mv -f "$staged" "$hosts"
+    as_root /bin/mv -f "$staged" "$hosts"
     trap - EXIT
 
     echo "Updated $hosts. Quit and reopen browsers and Claude Desktop."
-    sudo /usr/bin/dscacheutil -flushcache
-    sudo /usr/bin/killall -HUP mDNSResponder
+    flush_cache
     if [ "$action" = block ]; then
         sleep 1
         check_block
@@ -123,7 +155,15 @@ main() {
         block|undo|check) ;;
         *) usage >&2; exit 2 ;;
     esac
-    [ "$(uname -s)" = Darwin ] || fail "This utility supports macOS only."
+    platform=$(uname -s)
+    case "$platform" in
+        Darwin) ;;
+        Linux)
+            if [ "$1" != undo ]; then
+                command -v python3 >/dev/null || fail "Install Python 3 for Linux resolver checks."
+            fi ;;
+        *) fail "Use macOS, GNU/Linux or the Windows PowerShell script." ;;
+    esac
     [ -f "$hosts" ] && [ ! -L "$hosts" ] || fail "Expected a regular file at $hosts."
     case "$1" in
         check) check_block ;;

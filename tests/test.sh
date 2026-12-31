@@ -10,7 +10,7 @@ sed '/^main "\$@"$/d' block-claude > "$dir/lib.sh"
 (
     . "$dir/lib.sh"
     hosts=$fixture
-    sudo() {
+    as_root() {
         [ "$hosts" = "$fixture" ] || exit 90
         case "$1" in
             /usr/bin/dscacheutil|/usr/bin/killall) return 0 ;;
@@ -21,7 +21,8 @@ sed '/^main "\$@"$/d' block-claude > "$dir/lib.sh"
         "$@"
     }
     sleep() { :; }
-    dscacheutil() {
+    flush_cache() { :; }
+    resolve_target() {
         printf 'ip_address: 127.0.0.1\nipv6_address: ::1\n%s\n' "${extra:-}"
     }
     expect_fail() {
