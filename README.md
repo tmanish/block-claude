@@ -2,7 +2,6 @@
 
 [![Latest release](https://img.shields.io/github/v/release/tmanish/block-claude?label=release&color=0969da)](https://github.com/tmanish/block-claude/releases/latest)
 [![Total release downloads](https://img.shields.io/github/downloads/tmanish/block-claude/total?color=007d75)](https://github.com/tmanish/block-claude/releases)
-[![Build status](https://img.shields.io/github/actions/workflow/status/tmanish/block-claude/test.yml?branch=main&label=build)](https://github.com/tmanish/block-claude/actions/workflows/test.yml)
 [![Supported platforms: macOS, Windows, Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-57606a)](#quick-start)
 [![MIT license](https://img.shields.io/github/license/tmanish/block-claude?color=8250df)](LICENSE)
 
@@ -83,14 +82,25 @@ The utility flushes macOS caches, uses [`ipconfig /flushdns`](https://learn.micr
 - **Desktop compatibility.** The inspected Desktop build uses [Electron](https://www.electronjs.org/docs/latest/api/session), whose resolver supports hosts files. We verified macOS resolution and did not launch Desktop again after applying this override. The script cannot verify every app's network behavior.
 - **Compatibility can change.** Sign-in or other features may break. Run `undo` to troubleshoot. A system update or device management policy can replace the hosts file. Recheck after such changes.
 
-## Development
+## Local testing
+
+Clone the repository to get the test suite. The release packages contain the utilities and documentation only.
 
 ```sh
 git clone https://github.com/tmanish/block-claude.git
 cd block-claude
 ```
 
-Run `make test` on macOS or GNU/Linux and `.\tests\test.ps1` in PowerShell on Windows. [GitHub Actions](https://github.com/tmanish/block-claude/actions/workflows/test.yml) tests macOS, Ubuntu, Windows PowerShell 5.1, and PowerShell 7. Tests use disposable hosts files and simulated resolver responses without administrator access. They cover install, repair, repeat runs, conflicts, and undo. Live application traffic was examined only on macOS.
+Run the command for your platform from the repository root. The tests use temporary hosts files and simulated resolver responses. They leave your system hosts file untouched and require no administrator access.
+
+| Platform | Command | What it runs |
+| --- | --- | --- |
+| macOS or GNU/Linux | `make test` | Shell syntax checks and the shell test suite |
+| Windows PowerShell 5.1 or PowerShell 7 on Windows | `.\tests\test.ps1` | The PowerShell test suite |
+
+If Make is unavailable, run `sh tests/test.sh` for the shell test suite alone. Both suites cover installation, repeat runs, repair, conflicting mappings, and undo. A successful run exits with code zero.
+
+To verify an installed block on your own computer, use the read-only [`check` command](#quick-start). The local tests do not measure live app traffic. The observations above came from macOS.
 
 When reporting an issue, include your operating system and version and the command that failed. Redact account identifiers, request parameters and unrelated hosts entries.
 
