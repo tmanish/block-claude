@@ -4,16 +4,21 @@ Redirect **`s-cdn.anthropic.com`** to your own computer on **macOS, Windows, or 
 
 The override applies to every user on the computer and survives restarts. No subscription, browser extension, or background service is required.
 
+## Download [v1.0.0](https://github.com/tmanish/block-claude/releases/tag/v1.0.0)
+
+Choose your platform, extract the archive, and open a terminal in the extracted folder. Each package includes the script, this guide, and the MIT license. The macOS package also includes a Finder launcher.
+
+| Platform | Download | Requirements |
+| --- | --- | --- |
+| macOS | [macOS ZIP](https://github.com/tmanish/block-claude/releases/download/v1.0.0/block-claude-v1.0.0-macos.zip) | Built-in tools |
+| Windows | [Windows ZIP](https://github.com/tmanish/block-claude/releases/download/v1.0.0/block-claude-v1.0.0-windows.zip) | Windows PowerShell 5.1 or PowerShell 7 |
+| GNU/Linux | [Linux tar.gz](https://github.com/tmanish/block-claude/releases/download/v1.0.0/block-claude-v1.0.0-linux.tar.gz) | GNU tools and Python 3 |
+
+For the script alone, download the [macOS and Linux shell script](https://github.com/tmanish/block-claude/releases/download/v1.0.0/block-claude.sh) or the [Windows PowerShell script](https://github.com/tmanish/block-claude/releases/download/v1.0.0/block-claude.ps1). [SHA-256 checksums](https://github.com/tmanish/block-claude/releases/download/v1.0.0/SHA256SUMS) cover all five downloads.
+
 ## Quick start
 
-[Download and extract the ZIP](https://github.com/tmanish/block-claude/archive/refs/heads/main.zip) or clone the repository. Run the commands from the extracted folder or checkout.
-
-```sh
-git clone https://github.com/tmanish/block-claude.git
-cd block-claude
-```
-
-Review the [shell script](block-claude) or [PowerShell script](block-claude.ps1) before granting administrator access. Choose the command for the action you want.
+Review the [shell source](https://github.com/tmanish/block-claude/blob/v1.0.0/block-claude) or [PowerShell source](https://github.com/tmanish/block-claude/blob/v1.0.0/block-claude.ps1) before granting administrator access. The commands below use the files in the platform packages. For the standalone shell download, replace `./block-claude` with `sh ./block-claude.sh`.
 
 | Action | macOS and GNU/Linux | Windows PowerShell |
 | --- | --- | --- |
@@ -33,7 +38,7 @@ Use native Windows PowerShell 5.1 or PowerShell 7 on Windows. Open PowerShell **
 
 ### Linux
 
-Use a GNU/Linux host with standard GNU tools, Python 3 for the resolver check, and `sudo` for changes as a regular user. The script also works as root. Use `sh ./block-claude block` if needed. Containers and systems with a bind-mounted or automatically generated `/etc/hosts` may reject or overwrite changes.
+Use a GNU/Linux host with standard GNU tools, Python 3 for the resolver check, and `sudo` for changes as a regular user. The script also works as root. If the script lacks execute permission, use `sh ./block-claude block`. Containers and systems with a bind-mounted or automatically generated `/etc/hosts` may reject or overwrite changes.
 
 ## What we observed
 
@@ -73,6 +78,11 @@ The utility flushes macOS caches, uses [`ipconfig /flushdns`](https://learn.micr
 - **Compatibility can change.** Sign-in or other features may break. Run `undo` to troubleshoot. A system update or device management policy can replace the hosts file. Recheck after such changes.
 
 ## Development
+
+```sh
+git clone https://github.com/tmanish/block-claude.git
+cd block-claude
+```
 
 Run `make test` on macOS or GNU/Linux and `.\tests\test.ps1` in PowerShell on Windows. [GitHub Actions](https://github.com/tmanish/block-claude/actions/workflows/test.yml) tests macOS, Ubuntu, Windows PowerShell 5.1, and PowerShell 7. Tests use disposable hosts files and simulated resolver responses without administrator access. They cover install, repair, repeat runs, conflicts, and undo. Live application traffic was examined only on macOS.
 
