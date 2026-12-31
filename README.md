@@ -1,5 +1,11 @@
 # block-claude
 
+[![Latest release](https://img.shields.io/github/v/release/tmanish/block-claude?label=release&color=0969da)](https://github.com/tmanish/block-claude/releases/latest)
+[![Total release downloads](https://img.shields.io/github/downloads/tmanish/block-claude/total?color=007d75)](https://github.com/tmanish/block-claude/releases)
+[![Build status](https://img.shields.io/github/actions/workflow/status/tmanish/block-claude/test.yml?branch=main&label=build)](https://github.com/tmanish/block-claude/actions/workflows/test.yml)
+[![Supported platforms: macOS, Windows, Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-57606a)](#quick-start)
+[![MIT license](https://img.shields.io/github/license/tmanish/block-claude?color=8250df)](LICENSE)
+
 Redirect **`s-cdn.anthropic.com`** to your own computer on **macOS, Windows, or Linux** using the system hosts file. This is the hostname used to load Sift's device-fingerprinting script and send reports in the Claude sessions examined below. Claude's website and API keep their normal addresses.
 
 The override applies to every user on the computer and survives restarts. No subscription, browser extension, or background service is required.
