@@ -1,15 +1,25 @@
-![A bulldog in a police uniform stops a masked thief from pulling a fingerprint off a laptop screen.](assets/block-claude-graphic.png)
-
-# block-claude
+# 🚫 block-claude
 
 [![Latest release](https://img.shields.io/github/v/release/tmanish/block-claude?label=release&color=0969da)](https://github.com/tmanish/block-claude/releases/latest)
 [![Total release downloads](https://img.shields.io/github/downloads/tmanish/block-claude/total?color=007d75)](https://github.com/tmanish/block-claude/releases)
 [![Supported platforms: macOS, Windows, Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-57606a)](#quick-start)
 [![MIT license](https://img.shields.io/github/license/tmanish/block-claude?color=8250df)](LICENSE)
 
-Redirect **`s-cdn.anthropic.com`** to your own computer on **macOS, Windows, or Linux** using the system hosts file. This is the hostname used to load Sift's device-fingerprinting script and send reports in the Claude sessions examined below. Claude's website and API keep their normal addresses.
+When we tested Claude Desktop and Claude in Google Chrome on one Mac, both contacted `s-cdn.anthropic.com`. Claude uses this hostname to load a device-fingerprinting script from Sift, a fraud detection provider, and to send reports.
 
-The override applies to every user on the computer and survives restarts. No subscription, browser extension, or background service is required.
+We found five Claude Desktop requests with **78 parameters each**, including an identifier that matched the user's Claude account UUID. Even after we moved Claude Desktop to the Trash, Chrome repeatedly tried to reach the same hostname during sign-in.
+
+**Claude still worked normally in our browser tests when we blocked that hostname.** [See what we observed](#what-we-observed).
+
+We built **block-claude** for people who want to use Claude Desktop or Claude in a browser while blocking requests to this endpoint. This free, open-source script uses the system hosts file on **macOS, Windows, and Linux**. The change applies to all users on the computer and survives restarts.
+
+- Install or undo the block with one command.
+- No subscription, additional firewall, or background service required.
+- The script collects no telemetry.
+
+> **Scope:** This blocks one hostname for apps that use standard system name resolution. Other Claude telemetry and device fingerprinting may still occur. [See limitations](#limitations).
+
+![A bulldog in a police uniform stops a masked thief from pulling a fingerprint off a laptop screen.](assets/block-claude-graphic.png)
 
 ## Download [v1.0.0](https://github.com/tmanish/block-claude/releases/tag/v1.0.0)
 
