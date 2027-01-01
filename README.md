@@ -1,3 +1,5 @@
+![A bulldog in a police uniform stops a masked thief from pulling a fingerprint off a laptop screen.](assets/block-claude-graphic.png)
+
 # block-claude
 
 [![Latest release](https://img.shields.io/github/v/release/tmanish/block-claude?label=release&color=0969da)](https://github.com/tmanish/block-claude/releases/latest)
