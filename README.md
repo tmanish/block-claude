@@ -1,3 +1,5 @@
+![A bulldog in a police uniform stops a masked thief from pulling a fingerprint off a laptop screen.](assets/block-claude-graphic.png)
+
 # 🚫 block-claude
 
 [![Latest release](https://img.shields.io/github/v/release/tmanish/block-claude?label=release&color=0969da)](https://github.com/tmanish/block-claude/releases/latest)
@@ -5,21 +7,17 @@
 [![Supported platforms: macOS, Windows, Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-57606a)](#quick-start)
 [![MIT license](https://img.shields.io/github/license/tmanish/block-claude?color=8250df)](LICENSE)
 
-When we tested Claude Desktop and Claude in Google Chrome on one Mac, both contacted `s-cdn.anthropic.com`. Claude uses this hostname to load a device-fingerprinting script from Sift, a fraud detection provider, and to send reports.
+**block-claude redirects requests to `s-cdn.anthropic.com` back to your own computer.** Claude Desktop and Claude in a browser use this hostname to load Sift’s device-fingerprinting script and send reports.
 
-We found five Claude Desktop requests with **78 parameters each**, including an identifier that matched the user's Claude account UUID. Even after we moved Claude Desktop to the Trash, Chrome repeatedly tried to reach the same hostname during sign-in.
+**What we found.** On one Mac, we found five Claude Desktop requests with **78 parameters each**, including an identifier that matched the user’s Claude account UUID. After we moved the desktop app to the Trash, Chrome still tried to contact the same hostname during sign-in. **Claude continued to work normally in our browser tests when we blocked it.** [See the test results](#what-we-observed).
 
-**Claude still worked normally in our browser tests when we blocked that hostname.** [See what we observed](#what-we-observed).
+**How the script works.** It adds two entries to the system hosts file on **macOS, Windows, and Linux**. These map `s-cdn.anthropic.com` to `127.0.0.1` and `::1`, the IPv4 and IPv6 addresses for your own computer. When an app uses those entries, its connection stays on your device. On our test Mac, both connections were refused locally.
 
-We built **block-claude** for people who want to use Claude Desktop or Claude in a browser while blocking requests to this endpoint. This free, open-source script uses the system hosts file on **macOS, Windows, and Linux**. The change applies to all users on the computer and survives restarts.
-
-- Install or undo the block with one command.
-- No subscription, additional firewall, or background service required.
+- The block applies to all users, survives restarts, and can be undone with one command.
+- The script is free and open source. It requires no subscription, extra firewall, or background service.
 - The script collects no telemetry.
 
 > **Scope:** This blocks one hostname for apps that use standard system name resolution. Other Claude telemetry and device fingerprinting may still occur. [See limitations](#limitations).
-
-![A bulldog in a police uniform stops a masked thief from pulling a fingerprint off a laptop screen.](assets/block-claude-graphic.png)
 
 ## Download [v1.0.0](https://github.com/tmanish/block-claude/releases/tag/v1.0.0)
 
